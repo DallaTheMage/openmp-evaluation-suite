@@ -1,4 +1,3 @@
-
 #!/bin/bash
 
 #
@@ -185,9 +184,9 @@ COMPILER_INFO="$RESULTS_DIR/compiler_versions.txt"
 
 {
     for compiler in "${COMPILER_LIST[@]}"; do
-        echo "========================================"
+        echo "==================================================="
         echo "Compiler: $compiler"
-        echo "========================================"
+        echo "==================================================="
         "$compiler" --version
         echo ""
     done
@@ -201,16 +200,16 @@ TOTAL_TESTS=$((
 ))
 
 echo ""
-echo "========================================"
+echo "==================================================="
 echo "           TEST BATTERY SETUP           "
-echo "========================================"
+echo "==================================================="
 echo "Configuration:       $CONFIGURATION_FILE"
 echo "Compilers:           $COMPILERS"
 echo "Scheduling policies: $SCHEDULING_POLICIES"
 echo "Optimization levels: $OPTIMIZATION_LEVELS"
 echo "Total tests:         $TOTAL_TESTS"
 echo "Results directory:   $RESULTS_DIR"
-echo "========================================"
+echo "==================================================="
 echo ""
 
 for optimization in "${OPTIMIZATION_LIST[@]}"; do
@@ -219,13 +218,13 @@ for optimization in "${OPTIMIZATION_LIST[@]}"; do
             CURRENT_TEST="Test $COUNT/$TOTAL_TESTS - $compiler $schedule -$optimization"
 
             echo ""
-            echo "=========================================="
+            echo "==================================================="
             echo " Test $COUNT / $TOTAL_TESTS"
-            echo "=========================================="
+            echo "==================================================="
             echo " Compiler:     $compiler"
             echo " Schedule:     $schedule"
             echo " Optimization: -$optimization"
-            echo "=========================================="
+            echo "==================================================="
 
             ./build.sh "$CONFIGURATION_FILE" \
                 OPT_LEVEL="-$optimization" \
