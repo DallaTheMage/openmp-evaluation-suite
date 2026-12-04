@@ -20,16 +20,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https\://www.gnu.org/licenses/>.
  */
+
 /**
  * @file ResultsWriter.c
  * @brief CSV serialization of benchmark plans and measurements.
  */
+
+#include <stdio.h>
+#include <stdlib.h>
 #include "core/ResultsWriter.h"
 #include "core/internal/ScalingWriter.h"
-#include "utils/Names.h"
-#include <stdint.h>
-#include <stdio.h>
-#include "data/views/ViewType.h"
+#include "core/MetadataWriter.h"
 #include "config/params.h"
 
 static int write_metric_values(FILE *file, const Metrics *metric) {
@@ -51,8 +52,8 @@ static int write_metric_values(FILE *file, const Metrics *metric) {
 static int write_test_plan(FILE *file, const TestPlan *plan) {
     if (fprintf(
             file,
-            "test_set_id,view_type,window_offset,window_size,"
-            "kernel,test_case_id,num_threads,chunk_size\n") < 0) {
+            "test_set_id,view_id,window_offset,window_size,"
+            "kernel_id,test_case_id,num_threads,chunk_size\n") < 0) {
         return -1;
     }
     for (size_t i = 0U; i < plan->count; i++) {
@@ -63,12 +64,12 @@ static int write_test_plan(FILE *file, const TestPlan *plan) {
                 const TestCase *test_case = &group->cases.data[c];
                 if (fprintf(
                         file,
-                        "%llu,%s,%llu,%llu,%s,%llu,%u,%llu\n",
+                        "%llu,%d,%llu,%llu,%d,%llu,%u,%llu\n",
                         (unsigned long long) set->uid,
-                        utils_view_type_name(set->view.type),
+                        set->view.type,
                         (unsigned long long) set->view.window.offset,
                         (unsigned long long) set->view.window.size,
-                        utils_kernel_type_name(group->kernel),
+                        group->kernel,
                         (unsigned long long) test_case->uid,
                         test_case->num_threads,
                         (unsigned long long) test_case->chunk_size) < 0) {
@@ -83,7 +84,7 @@ static int write_test_plan(FILE *file, const TestPlan *plan) {
 static int write_raw_samples(FILE *file, const RawSampleSet *samples) {
     if (fprintf(
             file,
-            "test_set_id,test_case_id,kernel,run_id,wall_time_sec,"
+            "test_set_id,test_case_id,kernel_id,run_id,wall_time_sec,"
             "cycles,instructions,l1d_misses,llc_misses,ipc,"
             "l1d_miss_ratio_per_instruction,llc_miss_ratio_per_instruction,energy_pkg_joules,"
             "energy_dram_joules,hw_counters_valid,energy_pkg_valid,energy_dram_valid\n") < 0) {
@@ -94,11 +95,11 @@ static int write_raw_samples(FILE *file, const RawSampleSet *samples) {
         const PerformanceMetric *metric = &sample->metric;
         if (fprintf(
                 file,
-                "%llu,%llu,%s,%u,%.17g,%llu,%llu,%llu,%llu,%.17g,"
+                "%llu,%llu,%d,%u,%.17g,%llu,%llu,%llu,%llu,%.17g,"
                 "%.17g,%.17g,%.17g,%.17g,%d,%d,%d\n",
                 (unsigned long long) sample->test_set_id,
                 (unsigned long long) sample->test_case_id,
-                utils_kernel_type_name(sample->kernel),
+                sample->kernel,
                 sample->run_id,
                 metric->wall_time_sec,
                 (unsigned long long) metric->cycles,
@@ -122,7 +123,7 @@ static int write_raw_samples(FILE *file, const RawSampleSet *samples) {
 static int write_aggregated_samples(FILE *file, const AggregatedSample *samples, size_t sample_count) {
     if (fprintf(
             file,
-            "test_set_id,test_case_id,kernel,total_runs,"
+            "test_set_id,test_case_id,kernel_id,total_runs,"
             "wall_time_sec_min,wall_time_sec_max,wall_time_sec_mean,"
             "wall_time_sec_variance,cycles_min,cycles_max,cycles_mean,"
             "cycles_variance,instructions_min,instructions_max,"
@@ -143,10 +144,10 @@ static int write_aggregated_samples(FILE *file, const AggregatedSample *samples,
         const AggregatedSample *sample = &samples[i];
         if (fprintf(
                 file,
-                "%llu,%llu,%s,%zu,",
+                "%llu,%llu,%d,%zu,",
                 (unsigned long long) sample->test_set_id,
                 (unsigned long long) sample->test_case_id,
-                utils_kernel_type_name(sample->kernel),
+                sample->kernel,
                 sample->total_runs) < 0) {
             return -1;
         }
@@ -176,51 +177,6 @@ static int write_aggregated_samples(FILE *file, const AggregatedSample *samples,
     return ferror(file) ? -1 : 0;
 }
 
-/* RFC 4180 quoting for values containing delimiters, quotes or newlines. */
-static int write_metadata_field(FILE *file, const char *value) {
-    const unsigned char *cursor = (const unsigned char *)(value != NULL ? value : "");
-    if (fputc('"', file) == EOF) return -1;
-    while (*cursor != '\0') {
-        if (*cursor == '"' && fputc('"', file) == EOF) return -1;
-        if (fputc((int)*cursor, file) == EOF) return -1;
-        ++cursor;
-    }
-    return fputc('"', file) == EOF ? -1 : 0;
-}
-
-static int write_metadata_pair(FILE *file, const char *key, const char *value) {
-    if (write_metadata_field(file, key) != 0 ||
-        fputc(',', file) == EOF ||
-        write_metadata_field(file, value) != 0 ||
-        fputc('\n', file) == EOF) return -1;
-    return 0;
-}
-
-static int write_metadata_u64(FILE *file, const char *key, uint64_t value) {
-    char buffer[32];
-    if (snprintf(buffer, sizeof(buffer), "%llu", (unsigned long long)value) < 0) return -1;
-    return write_metadata_pair(file, key, buffer);
-}
-
-static int write_metadata(FILE *file, const Configuration *config) {
-    if (fprintf(file, "key,value\n") < 0 ||
-        write_metadata_pair(file, "compiler", config->build.compiler_name) != 0 ||
-        write_metadata_pair(file, "compiler_family", config->build.compiler_family) != 0 ||
-        write_metadata_pair(file, "compiler_version", config->build.compiler_version) != 0 ||
-        write_metadata_pair(file, "compiler_flags", config->build.compiler_flags) != 0 ||
-        write_metadata_pair(file, "openmp_version", config->build.openmp_version) != 0 ||
-        write_metadata_pair(file, "schedule", CHOSEN_SCHEDULE_NAME) != 0 ||
-        write_metadata_pair(file, "hw_counters_enabled", ENABLE_HW_COUNTERS ? "true" : "false") != 0 ||
-        write_metadata_u64(file, "warmup_reps", config->benchmark.warmup_reps) != 0 ||
-        write_metadata_u64(file, "work_reps", config->benchmark.work_reps) != 0 ||
-        write_metadata_u64(file, "generation_seed", config->benchmark.generation_seed) != 0 ||
-        write_metadata_u64(file, "slowdown_factor", config->benchmark.slowdown_factor) != 0 ||
-        write_metadata_u64(file, "problem_size_elements", config->derived.problem_size_elements) != 0 ||
-        write_metadata_u64(file, "size_per_thread", config->derived.size_per_thread) != 0 ||
-        write_metadata_u64(file, "view_2d_cols", config->shapes[VIEW_2D].v2d.cols) != 0) return -1;
-    return ferror(file) ? -1 : 0;
-}
-
 int write_benchmark_results(
     FileManager *manager,
     const TestPlan *plan,
@@ -229,12 +185,6 @@ int write_benchmark_results(
     size_t aggregated_count,
     const Configuration *config,
     ScalingMode scaling_mode) {
-    FILE *plan_file = NULL;
-    FILE *raw_file = NULL;
-    FILE *aggregated_file = NULL;
-    FILE *scaling_file = NULL;
-    FILE *metadata_file = NULL;
-    int result = -1;
     if (manager == NULL ||
         plan == NULL ||
         samples == NULL ||
@@ -242,17 +192,49 @@ int write_benchmark_results(
         (aggregated_count > 0U && aggregated == NULL)) {
         return -1;
     }
-    plan_file = open_csv_file(manager, "test_plan");
-    raw_file = open_csv_file(manager, "raw_samples");
-    aggregated_file = open_csv_file(manager, "aggregated_samples");
-    scaling_file = open_csv_file(manager, "scaling");
-    metadata_file = open_schedule_csv_file(manager, "metadata");
+
+    KernelFamily *families = malloc(sizeof(*families) * KERNEL_FAMILY_COUNT);
+    KernelType *kernels = malloc(sizeof(*kernels) * KERNEL_COUNT);
+    ViewType *views = malloc(sizeof(*views) * VIEW_TYPE_COUNT);
+    if (families == NULL || kernels == NULL || views == NULL) {
+        free(families);
+        free(kernels);
+        free(views);
+        return -1;
+    }
+
+    for (size_t i = 0; i < KERNEL_FAMILY_COUNT; i++) {
+        families[i] = (KernelFamily)i;
+    }
+    for (size_t i = 0; i < KERNEL_COUNT; i++) {
+        kernels[i] = (KernelType)i;
+    }
+    for (size_t i = 0; i < VIEW_TYPE_COUNT; i++) {
+        views[i] = (ViewType)i;
+    }
+
+    FILE *plan_file = open_csv_file(manager, "test_plan");
+    FILE *raw_file = open_csv_file(manager, "raw_samples");
+    FILE *aggregated_file = open_csv_file(manager, "aggregated_samples");
+    FILE *scaling_file = open_csv_file(manager, "scaling");
+    FILE *metadata_file = open_schedule_csv_file(manager, "metadata");
+    FILE *kernel_file = open_schedule_csv_file(manager, "kernels");
+    FILE *kernel_family_file = open_schedule_csv_file(manager, "kernel_families");
+    FILE *view_file = open_schedule_csv_file(manager, "views");
+
+    int write_ok = 0;
     if (plan_file != NULL &&
         raw_file != NULL &&
         aggregated_file != NULL &&
         scaling_file != NULL &&
         metadata_file != NULL &&
+        kernel_file != NULL &&
+        kernel_family_file != NULL &&
+        view_file != NULL &&
         write_metadata(metadata_file, config) == 0 &&
+        write_kernel_meta(kernel_file, kernels, KERNEL_COUNT) == 0 &&
+        write_kernel_family_meta(kernel_family_file, families, KERNEL_FAMILY_COUNT) == 0 &&
+        write_view_meta(view_file, views, VIEW_TYPE_COUNT) == 0 &&
         write_test_plan(plan_file, plan) == 0 &&
         write_raw_samples(raw_file, samples) == 0 &&
         write_aggregated_samples(aggregated_file, aggregated, aggregated_count) == 0 &&
@@ -260,22 +242,22 @@ int write_benchmark_results(
           write_scaling_strong(scaling_file, plan, aggregated, aggregated_count) == 0) ||
          (scaling_mode == SCALING_WEAK &&
           write_scaling_weak(scaling_file, plan, aggregated, aggregated_count) == 0))) {
-        result = 0;
+        write_ok = 1;
     }
-    if (plan_file != NULL && fclose(plan_file) != 0) {
-        result = -1;
+
+    int close_ok = 1;
+    FILE *files[] = {
+        plan_file, raw_file, aggregated_file, scaling_file,
+        metadata_file, kernel_file, kernel_family_file, view_file
+    };
+    size_t file_count = sizeof(files) / sizeof(files[0]);
+    for (size_t idx = 0; idx < file_count; idx++) {
+        if (!close_csv_file(files[idx])) {
+            close_ok = 0;
+        }
     }
-    if (raw_file != NULL && fclose(raw_file) != 0) {
-        result = -1;
-    }
-    if (aggregated_file != NULL && fclose(aggregated_file) != 0) {
-        result = -1;
-    }
-    if (scaling_file != NULL && fclose(scaling_file) != 0) {
-        result = -1;
-    }
-    if (metadata_file != NULL && fclose(metadata_file) != 0) {
-        result = -1;
-    }
-    return result;
+    free(kernels);
+    free(families);
+    free(views);
+    return (write_ok && close_ok) ? 0 : -1;
 }

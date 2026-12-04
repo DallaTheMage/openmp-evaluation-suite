@@ -212,6 +212,13 @@ FILE *open_csv_file(FileManager *manager, const char *filename) {
     return fopen(file_path, "w");
 }
 
+int close_csv_file(FILE *file) {
+    if (file != NULL && fclose(file) != 0) {
+        return 0;
+    }
+    return 1;
+}
+
 FILE *open_schedule_csv_file(FileManager *manager, const char *filename) {
     char directory[FILE_MANAGER_PATH_MAX];
     char file_path[FILE_MANAGER_PATH_MAX];

@@ -75,7 +75,7 @@ int write_scaling_strong(
     if (fprintf(
             file,
             "scaling_type,test_set_id,view_type,window_offset,window_size,"
-            "kernel,chunk_size,baseline_threads,scaled_threads,"
+            "kernel_id,chunk_size,baseline_threads,scaled_threads,"
             "baseline_time_sec,scaled_time_sec,speedup,efficiency,"
             "overhead_sec\n") < 0) {
         return -1;
@@ -116,13 +116,13 @@ int write_scaling_strong(
                             &metrics)) {
                         if (fprintf(
                                 file,
-                                "strong,%llu,%s,%llu,%llu,%s,%llu,%u,%u,"
+                                "strong,%llu,%s,%llu,%llu,%d,%llu,%u,%u,"
                                 "%.17g,%.17g,%.17g,%.17g,%.17g\n",
                                 (unsigned long long) set->uid,
                                 utils_view_type_name(set->view.type),
                                 (unsigned long long) set->view.window.offset,
                                 (unsigned long long) set->view.window.size,
-                                utils_kernel_type_name(group->kernel),
+                                group->kernel,
                                 (unsigned long long) scaled_case->chunk_size,
                                 baseline_case->num_threads,
                                 scaled_case->num_threads,
@@ -203,7 +203,7 @@ int write_scaling_weak(
             file,
             "scaling_type,baseline_test_set_id,scaled_test_set_id,"
             "view_type,baseline_work_elements,scaled_work_elements,"
-            "kernel,chunk_size,baseline_threads,scaled_threads,"
+            "kernel_id,chunk_size,baseline_threads,scaled_threads,"
             "baseline_time_sec,scaled_time_sec,work_scale,speedup,"
             "efficiency,overhead_sec\n") < 0) {
         return -1;
@@ -260,14 +260,14 @@ int write_scaling_weak(
 
                     if (fprintf(
                             file,
-                            "weak,%llu,%llu,%s,%llu,%llu,%s,%llu,%u,%u,"
+                            "weak,%llu,%llu,%s,%llu,%llu,%d,%llu,%u,%u,"
                             "%.17g,%.17g,%.17g,%.17g,%.17g,%.17g\n",
                             (unsigned long long) baseline_set->uid,
                             (unsigned long long) scaled_set->uid,
                             utils_view_type_name(scaled_set->view.type),
                             (unsigned long long) baseline_set->view.window.size,
                             (unsigned long long) scaled_set->view.window.size,
-                            utils_kernel_type_name(scaled_group->kernel),
+                            scaled_group->kernel,
                             (unsigned long long) scaled_case->chunk_size,
                             baseline_case->num_threads,
                             scaled_case->num_threads,

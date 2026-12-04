@@ -38,11 +38,19 @@
  * @return Static string (never free).
  */
 const char *utils_view_type_name(ViewType type);
+
 /**
  * @brief Return a kernel name appropriate for the requested output context.
  * @param type Kernel type.
  * @return Static string (never free).
  */
 const char *utils_kernel_type_name(KernelType type);
+
+/**
+ * @brief Return a kernel family name appropriate for the requested output context.
+ * @param family Kernel family.
+ * @return Static string (never free).
+ */
+const char *utils_kernel_family_name(KernelFamily family);
 
 #endif /* UTILS_NAMES_H */

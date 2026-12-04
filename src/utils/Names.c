@@ -91,3 +91,25 @@ const char *utils_kernel_type_name(KernelType type) {
             return "Unknown";
     }
 }
+
+const char *utils_kernel_family_name(KernelFamily family) {
+    switch (family)
+    {
+        case SCAN:
+            return "Scan";
+        case VECTORIZATION:
+            return "Vectorization";
+        case ALGORITHMS:
+            return "Scientific Algorithm";
+        case TASKING:
+            return "Tasking";
+        case WORKSHARING:
+            return "Worksharing";
+        case REDUCTION:
+            return "Reduction";
+        case SYNCHRONIZATION:
+            return "Synchronization";
+        default:
+            return "Unknown";
+    }
+}

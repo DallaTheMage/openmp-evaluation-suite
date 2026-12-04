@@ -146,6 +146,13 @@ int set_current_test(FileManager *manager, const char *test_name);
  */
 FILE *open_csv_file(FileManager *manager, const char *filename);
 
+/**
+ * @brief Close opened CSV file.
+ *
+ * @param file file to close.
+ */
+int close_csv_file(FILE *file);
+
 /** Open a CSV file at <base>/<compiler>/<schedule>/, shared by scaling modes. */
 FILE *open_schedule_csv_file(FileManager *manager, const char *filename);
 

@@ -69,6 +69,21 @@ typedef enum KernelType {
     KERNEL_COUNT
 } KernelType;
 
+/** @brief Identifies one kernel family. */
+typedef enum KernelFamily {
+    ALGORITHMS = 0,
+    REDUCTION,
+    SCAN,
+    SYNCHRONIZATION,
+    TASKING,
+    VECTORIZATION,
+    WORKSHARING,
+
+    /* Number of identified kernel families. */
+    KERNEL_FAMILY_COUNT
+} KernelFamily;
+
+extern const KernelFamily KERNEL_TO_FAMILY[KERNEL_COUNT];
 
 /*
  * Compatibility aliases for the previous generic names. They intentionally
